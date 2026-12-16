@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.coins is int && data.coins >= 0 && data.coins <= 100000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.workshopTier is int && data.workshopTier >= 1 && data.workshopTier <= 5 &&
+             data.totalSold is int && data.totalSold >= 0 && data.totalSold <= 10000000 &&
+             data.totalEarned is int && data.totalEarned >= 0 && data.totalEarned <= 100000000 &&
+             data.playerX is number && data.playerX >= 0 && data.playerX <= 1600 &&
+             data.playerY is number && data.playerY >= 0 && data.playerY <= 1100 &&
+             isBoundedStringList(data.ownedVehicles, 12) &&
+             data.activeVehicle is string && data.activeVehicle.size() <= 40 &&
+             isBoundedStringList(data.ownedProperties, 12) &&
+             data.homeProperty is string && data.homeProperty.size() <= 40 &&
+             isBoundedStringList(data.completedMissions, 20) &&
+             data.avatarSkin is int && data.avatarSkin >= 0 && data.avatarSkin <= 10 &&
+             data.avatarHair is int && data.avatarHair >= 0 && data.avatarHair <= 10 &&
+             data.avatarHairColor is int && data.avatarHairColor >= 0 && data.avatarHairColor <= 10 &&
+             data.avatarOutfit is int && data.avatarOutfit >= 0 && data.avatarOutfit <= 10 &&
+             data.avatarOutfitColor is int && data.avatarOutfitColor >= 0 && data.avatarOutfitColor <= 10 &&
+             data.avatarAccessory is int && data.avatarAccessory >= 0 && data.avatarAccessory <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInventoryEntry(data) {
+      return data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64 &&
+             data.itemId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.quantity is int && data.quantity >= 0 && data.quantity <= 99999 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMarketListing(data) {
+      return data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 50 &&
+             (!('buyerId' in data) || data.buyerId == null || (data.buyerId is string && data.buyerId.size() >= 1 && data.buyerId.size() <= 128)) &&
+             data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64 &&
+             data.itemId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 999 &&
+             data.price is int && data.price >= 1 && data.price <= 10000000 &&
+             data.status in ['OPEN', 'SOLD', 'CANCELLED'] &&
+             data.payoutClaimed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'coins', 'xp', 'level', 'workshopTier',
+                         'totalSold', 'totalEarned', 'playerX', 'playerY', 'ownedVehicles',
+                         'activeVehicle', 'ownedProperties', 'homeProperty', 'completedMissions',
+                         'avatarSkin', 'avatarHair', 'avatarHairColor', 'avatarOutfit',
+                         'avatarOutfitColor', 'avatarAccessory', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'coins', 'xp', 'level', 'workshopTier',
+                         'totalSold', 'totalEarned', 'playerX', 'playerY', 'ownedVehicles',
+                         'activeVehicle', 'ownedProperties', 'homeProperty', 'completedMissions',
+                         'avatarSkin', 'avatarHair', 'avatarHairColor', 'avatarOutfit',
+                         'avatarOutfitColor', 'avatarAccessory', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'coins', 'xp', 'level', 'workshopTier',
+                         'totalSold', 'totalEarned', 'playerX', 'playerY', 'ownedVehicles',
+                         'activeVehicle', 'ownedProperties', 'homeProperty', 'completedMissions',
+                         'avatarSkin', 'avatarHair', 'avatarHairColor', 'avatarOutfit',
+                         'avatarOutfitColor', 'avatarAccessory', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /inventory/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll(['itemId', 'quantity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['itemId', 'quantity', 'createdAt', 'updatedAt']) &&
+                         isValidInventoryEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         isValidInventoryEntry(incoming()) &&
+                         incoming().itemId == existing().itemId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+    }
+
+    match /market_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) &&
+                    (existing().status == 'OPEN' || existing().sellerId == request.auth.uid || existing().buyerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                    (existing().status == 'OPEN' || existing().sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().payoutClaimed == false &&
+                       !('buyerId' in incoming()) &&
+                       incoming().keys().hasAll(['sellerId', 'sellerName', 'itemId', 'itemName', 'quantity', 'price', 'status', 'payoutClaimed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'itemId', 'itemName', 'quantity', 'price', 'status', 'payoutClaimed', 'createdAt', 'updatedAt']) &&
+                       isValidMarketListing(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidMarketListing(incoming()) &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().sellerName == existing().sellerName &&
+                       incoming().itemId == existing().itemId &&
+                       incoming().itemName == existing().itemName &&
+                       incoming().quantity == existing().quantity &&
+                       incoming().price == existing().price &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().status == 'OPEN' &&
+                          existing().sellerId != request.auth.uid &&
+                          incoming().status == 'SOLD' &&
+                          incoming().buyerId == request.auth.uid &&
+                          incoming().payoutClaimed == false &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerId', 'updatedAt'])) ||
+                         (existing().status == 'OPEN' &&
+                          existing().sellerId == request.auth.uid &&
+                          incoming().status == 'CANCELLED' &&
+                          incoming().payoutClaimed == false &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         (existing().status == 'SOLD' &&
+                          existing().sellerId == request.auth.uid &&
+                          existing().payoutClaimed == false &&
+                          incoming().status == 'SOLD' &&
+                          incoming().buyerId == existing().buyerId &&
+                          incoming().payoutClaimed == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['payoutClaimed', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       existing().sellerId == request.auth.uid &&
+                       existing().status == 'OPEN';
+    }
+  }
+}

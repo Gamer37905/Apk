@@ -1,0 +1,6 @@
+{
+  "name": "Silicon Craft",
+  "description": "Open-world electronics crafting, PC building, and trading tycoon game with AI blueprint rendering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

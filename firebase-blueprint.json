@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player's full saved game state: currency, progress, world position, vehicles, properties, avatar customization, and secret missions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player workshop display name." },
+        "coins": { "type": "integer", "description": "Player currency balance." },
+        "xp": { "type": "integer", "description": "Experience points earned from crafting, trading, and missions." },
+        "level": { "type": "integer", "description": "Workshop level." },
+        "workshopTier": { "type": "integer", "description": "Unlocked workshop tier (1-5)." },
+        "totalSold": { "type": "integer", "description": "Total items sold." },
+        "totalEarned": { "type": "integer", "description": "Lifetime revenue earned." },
+        "playerX": { "type": "number", "description": "Saved X position in open world." },
+        "playerY": { "type": "number", "description": "Saved Y position in open world." },
+        "ownedVehicles": { "type": "array", "description": "List of owned vehicle IDs." },
+        "activeVehicle": { "type": "string", "description": "Currently equipped vehicle ID or empty." },
+        "ownedProperties": { "type": "array", "description": "List of owned house/property IDs." },
+        "homeProperty": { "type": "string", "description": "Active home property ID or empty." },
+        "completedMissions": { "type": "array", "description": "Completed secret mission IDs." },
+        "avatarSkin": { "type": "integer", "description": "Cartoon skin tone index." },
+        "avatarHair": { "type": "integer", "description": "Cartoon hair style index." },
+        "avatarHairColor": { "type": "integer", "description": "Cartoon hair color index." },
+        "avatarOutfit": { "type": "integer", "description": "Cartoon outfit style index." },
+        "avatarOutfitColor": { "type": "integer", "description": "Cartoon outfit color index." },
+        "avatarAccessory": { "type": "integer", "description": "Cartoon accessory index." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": [
+        "userId", "displayName", "coins", "xp", "level", "workshopTier", "totalSold", "totalEarned",
+        "playerX", "playerY", "ownedVehicles", "activeVehicle", "ownedProperties", "homeProperty",
+        "completedMissions", "avatarSkin", "avatarHair", "avatarHairColor", "avatarOutfit",
+        "avatarOutfitColor", "avatarAccessory", "createdAt", "updatedAt"
+      ]
+    },
+    "InventoryEntry": {
+      "title": "InventoryEntry",
+      "description": "Count of a raw material, electronic component, or assembled PC owned by the player.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "description": "Catalog identifier for the item." },
+        "quantity": { "type": "integer", "description": "Current stock count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["itemId", "quantity", "createdAt", "updatedAt"]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Player-listed electronic component or PC available in the Global Tech Exchange.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "UID of the seller." },
+        "sellerName": { "type": "string", "description": "Display name of the seller." },
+        "buyerId": { "type": "string", "description": "UID of the buyer when sold." },
+        "itemId": { "type": "string", "description": "Catalog ID of the item being sold." },
+        "itemName": { "type": "string", "description": "Item name." },
+        "quantity": { "type": "integer", "description": "Quantity in this listing." },
+        "price": { "type": "integer", "description": "Total asking price in coins." },
+        "status": { "type": "string", "enum": ["OPEN", "SOLD", "CANCELLED"], "description": "Listing lifecycle status." },
+        "payoutClaimed": { "type": "boolean", "description": "Whether seller has collected proceeds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["sellerId", "sellerName", "itemId", "itemName", "quantity", "price", "status", "payoutClaimed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player saved game profile, world position, avatar style, vehicles, properties, and secret missions."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryEntry" },
+      "description": "Player's per-item stock counts."
+    },
+    "/market_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/MarketListing" },
+      "description": "Shared Global Tech Exchange listings for buying and selling crafted items."
+    }
+  }
+}
